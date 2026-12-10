@@ -1,0 +1,10 @@
+test,images,Plain,Augmentation 0.3,Augmentation 0.5,Brightness normalisation,Per-channel normalisation,Grayscale
+region 0,2466,54.7,55.8,55.2,50.2,62.0,51.8
+region 1,3460,65.8,56.1,54.7,57.8,68.3,58.9
+region 2,4255,78.1,73.2,75.9,69.1,77.4,72.2
+region 4,2323,80.9,85.9,84.4,82.7,81.8,83.0
+region 5,1247,75.5,67.1,73.6,66.4,77.4,77.2
+region 6,3243,72.0,73.6,67.6,72.1,72.2,68.2
+region 8,1551,82.8,81.3,79.5,79.2,84.7,80.6
+region 9,1130,40.8,59.5,61.6,66.0,60.3,45.9
+locked regions,7325,76.5,80.0,79.6,78.3,85.2,75.7

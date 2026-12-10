@@ -1,0 +1,61 @@
+recipe,condition,accuracy,most predicted,share,second,share 2
+Plain,unchanged,76.5,River,15.2,Forest,14.3
+Plain,brightness 0.25,15.2,Forest,75.9,HerbaceousVegetation,24.1
+Plain,contrast 0.25,11.4,HerbaceousVegetation,86.7,AnnualCrop,5.2
+Plain,saturation 0.25,24.3,HerbaceousVegetation,66.1,Industrial,10.8
+Plain,brightness 0.5,24.3,Forest,54.2,HerbaceousVegetation,33.9
+Plain,contrast 0.5,26.8,HerbaceousVegetation,65.6,AnnualCrop,10.6
+Plain,saturation 0.5,40.6,HerbaceousVegetation,47.7,Industrial,11.3
+Plain,brightness 1.5,38.5,Industrial,26.4,River,24.5
+Plain,contrast 1.5,68.0,River,27.2,SeaLake,16.7
+Plain,saturation 1.5,65.3,River,23.9,SeaLake,22.0
+Plain,brightness 2.0,26.9,Industrial,33.3,Pasture,24.6
+Plain,contrast 2.0,55.0,River,32.8,SeaLake,19.1
+Plain,saturation 2.0,55.5,SeaLake,27.1,River,25.2
+Plain,gamma 0.5,32.8,AnnualCrop,19.8,SeaLake,19.5
+Plain,gamma 0.7,48.1,River,20.9,SeaLake,15.7
+Plain,gamma 1.5,44.3,Forest,37.8,HerbaceousVegetation,19.1
+Plain,gamma 2.0,35.9,Forest,49.4,HerbaceousVegetation,16.9
+Plain,haze 0.2,56.1,SeaLake,23.9,AnnualCrop,19.6
+Plain,haze 0.4,38.8,SeaLake,44.6,AnnualCrop,20.4
+Plain,white balance warm,27.4,Forest,23.6,HerbaceousVegetation,23.1
+Plain,white balance cool,49.0,River,30.5,SeaLake,24.8
+Plain,hue -0.2,30.9,Forest,38.7,Highway,18.7
+Plain,hue -0.1,44.9,Forest,25.4,Pasture,19.7
+Plain,hue 0.1,33.9,HerbaceousVegetation,52.3,Industrial,11.5
+Plain,hue 0.2,24.2,HerbaceousVegetation,64.6,Industrial,9.4
+Plain,blur 0.7,59.2,AnnualCrop,17.6,SeaLake,17.2
+Plain,blur 1.4,41.2,AnnualCrop,35.7,SeaLake,21.8
+Plain,noise 0.04,44.8,Residential,39.2,Forest,13.3
+Plain,noise 0.08,18.8,Residential,83.8,Industrial,10.7
+Plain,darker same contrast,40.0,Forest,34.3,Highway,21.5
+Augmentation 0.3,unchanged,80.0,River,14.7,Forest,14.5
+Augmentation 0.3,brightness 0.25,17.2,Forest,61.7,HerbaceousVegetation,31.8
+Augmentation 0.3,contrast 0.25,25.7,HerbaceousVegetation,52.5,SeaLake,30.2
+Augmentation 0.3,saturation 0.25,53.0,HerbaceousVegetation,33.0,Industrial,13.8
+Augmentation 0.3,brightness 0.5,59.9,Forest,31.0,HerbaceousVegetation,14.4
+Augmentation 0.3,contrast 0.5,56.0,HerbaceousVegetation,28.8,SeaLake,18.7
+Augmentation 0.3,saturation 0.5,72.3,HerbaceousVegetation,16.2,Industrial,13.2
+Augmentation 0.3,brightness 1.5,70.3,River,18.1,Industrial,14.1
+Augmentation 0.3,contrast 1.5,78.3,River,16.8,Forest,14.9
+Augmentation 0.3,saturation 1.5,77.3,River,16.5,Forest,14.5
+Augmentation 0.3,brightness 2.0,53.5,Pasture,24.0,River,20.7
+Augmentation 0.3,contrast 2.0,74.6,River,18.0,Industrial,15.7
+Augmentation 0.3,saturation 2.0,73.1,River,17.4,SeaLake,15.4
+Augmentation 0.3,gamma 0.5,51.9,SeaLake,20.3,AnnualCrop,19.4
+Augmentation 0.3,gamma 0.7,67.2,Pasture,15.5,River,14.3
+Augmentation 0.3,gamma 1.5,72.7,Forest,19.7,River,13.4
+Augmentation 0.3,gamma 2.0,59.8,Forest,34.1,Industrial,12.9
+Augmentation 0.3,haze 0.2,62.8,SeaLake,15.8,HerbaceousVegetation,14.5
+Augmentation 0.3,haze 0.4,43.8,SeaLake,33.4,HerbaceousVegetation,23.7
+Augmentation 0.3,white balance warm,47.5,PermanentCrop,27.8,AnnualCrop,17.2
+Augmentation 0.3,white balance cool,62.5,River,27.3,SeaLake,17.4
+Augmentation 0.3,hue -0.2,41.2,Forest,26.9,Pasture,25.0
+Augmentation 0.3,hue -0.1,60.5,Pasture,22.9,Forest,18.3
+Augmentation 0.3,hue 0.1,37.3,HerbaceousVegetation,48.7,Industrial,17.6
+Augmentation 0.3,hue 0.2,28.3,HerbaceousVegetation,60.7,Industrial,14.8
+Augmentation 0.3,blur 0.7,59.5,SeaLake,18.6,AnnualCrop,17.6
+Augmentation 0.3,blur 1.4,32.2,AnnualCrop,46.8,SeaLake,28.4
+Augmentation 0.3,noise 0.04,28.4,Residential,62.8,Industrial,11.5
+Augmentation 0.3,noise 0.08,16.7,Residential,88.1,Industrial,6.9
+Augmentation 0.3,darker same contrast,72.5,Forest,20.7,River,14.9

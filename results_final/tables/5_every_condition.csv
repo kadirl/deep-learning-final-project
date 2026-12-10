@@ -1,0 +1,31 @@
+condition,group,Plain,Augmentation 0.3,Augmentation 0.5,Brightness normalisation,Per-channel normalisation,Grayscale
+unchanged,unchanged,76.5,80.0,79.6,78.3,85.2,75.7
+brightness 0.25,"brightness, contrast, saturation",15.2,17.2,48.4,75.7,81.3,9.7
+contrast 0.25,"brightness, contrast, saturation",11.4,25.7,40.8,20.4,81.8,20.7
+saturation 0.25,"brightness, contrast, saturation",24.3,53.0,62.6,41.9,55.1,75.7
+brightness 0.5,"brightness, contrast, saturation",24.3,59.9,75.0,77.6,84.9,17.8
+contrast 0.5,"brightness, contrast, saturation",26.8,56.0,73.1,33.9,85.2,45.2
+saturation 0.5,"brightness, contrast, saturation",40.6,72.3,77.1,51.3,69.0,75.5
+brightness 1.5,"brightness, contrast, saturation",38.5,70.3,78.1,74.7,84.6,53.4
+contrast 1.5,"brightness, contrast, saturation",68.0,78.3,78.7,65.4,85.4,69.1
+saturation 1.5,"brightness, contrast, saturation",65.3,77.3,77.4,63.5,79.5,75.7
+brightness 2.0,"brightness, contrast, saturation",26.9,53.5,71.5,66.8,77.4,43.7
+contrast 2.0,"brightness, contrast, saturation",55.0,74.6,76.3,55.1,85.1,59.7
+saturation 2.0,"brightness, contrast, saturation",55.5,73.1,73.7,53.1,64.8,75.4
+gamma 0.5,other changes,32.8,51.9,68.4,32.9,85.2,31.0
+gamma 0.7,other changes,48.1,67.2,78.4,62.0,85.3,49.6
+gamma 1.5,other changes,44.3,72.7,77.1,65.9,84.3,41.8
+gamma 2.0,other changes,35.9,59.8,72.5,55.5,83.2,25.3
+haze 0.2,other changes,56.1,62.8,76.6,48.6,85.4,48.1
+haze 0.4,other changes,38.8,43.8,58.7,27.7,85.2,26.3
+white balance warm,other changes,27.4,47.5,54.7,43.5,85.2,76.1
+white balance cool,other changes,49.0,62.5,62.9,45.2,84.8,74.5
+hue -0.2,other changes,30.9,41.2,42.0,36.4,68.7,72.8
+hue -0.1,other changes,44.9,60.5,57.9,54.0,73.3,71.5
+hue 0.1,other changes,33.9,37.3,38.4,33.8,78.3,71.7
+hue 0.2,other changes,24.2,28.3,27.6,26.7,70.6,71.2
+blur 0.7,other changes,59.2,59.5,61.1,57.4,54.9,47.3
+blur 1.4,other changes,41.2,32.2,36.2,34.1,31.5,23.8
+noise 0.04,other changes,44.8,28.4,29.3,28.2,13.3,29.4
+noise 0.08,other changes,18.8,16.7,15.6,16.1,12.6,14.7
+darker same contrast,extra test,40.0,72.5,76.8,56.6,85.2,32.0

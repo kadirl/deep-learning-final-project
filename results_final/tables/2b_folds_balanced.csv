@@ -1,0 +1,10 @@
+model,recipe,tested on,runs,unchanged,"brightness, contrast, saturation",other changes
+Small CNN,Plain,region folds,8,67.2 ± 8.1,35.5 ± 2.4,35.6 ± 2.7
+Small CNN,Augmentation 0.3,region folds,8,66.6 ± 6.7,47.9 ± 4.1,41.8 ± 2.8
+Small CNN,Augmentation 0.5,region folds,8,65.5 ± 7.4,54.0 ± 6.4,44.6 ± 4.1
+Small CNN,Brightness normalisation,region folds,8,64.8 ± 4.9,49.2 ± 3.5,36.9 ± 1.9
+Small CNN,Per-channel normalisation,region folds,8,72.3 ± 5.0,65.6 ± 4.7,55.0 ± 4.2
+Small CNN,Grayscale,region folds,8,61.1 ± 8.3,40.9 ± 5.8,40.5 ± 3.4
+Small CNN,Plain,random folds,8,83.3 ± 1.4,39.7 ± 1.0,41.4 ± 1.2
+Small CNN,Augmentation 0.3,random folds,8,81.0 ± 1.7,57.5 ± 1.4,47.2 ± 0.9
+Colours-only model,Plain,region folds,8,51.9 ± 4.0,30.4 ± 3.6,35.6 ± 2.7
