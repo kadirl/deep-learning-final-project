@@ -7,11 +7,9 @@
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
 
-\title{Learned vs. Built-in Robustness:\\How CNNs Handle Colour and Location Changes in Satellite Images}
+\title{Does Color Augmentation Improve the Robustness of a CNN to Color Shifts in EuroSAT Satellite Images?}
 
 \author{\IEEEauthorblockN{Nariman Issayev}
 \IEEEauthorblockA{\textit{Department of Computer Science} \\
@@ -34,148 +32,129 @@ Astana, Kazakhstan}
 
 
 \begin{abstract}
-Satellite images are used to classify land cover. While a classifier is trained on images from a specific region, it may need to be applied to other regions or to different light conditions. We study how to protect a small CNN on the EuroSAT dataset against such changes. We consider two kinds of protection: those learned by the model (colour augmentation and consistency training) and those built into the model input (brightness and per-channel normalisation, and grayscale). We split the 27,000 patches into 10 regions based on their coordinates and locked two regions for the final test. We train 116 models. Under colour changes, a plain CNN's accuracy drops from 76.5\% to 37.7\%, with the same incorrect answers as a model that only sees six colour statistics per image. Colour augmentation gives 21.6 points more accuracy for the practised kind of change, 8.9 points for other kinds of changes, and 3.5 points on normal images of unseen regions. A consistency penalty adds nothing. Per-channel normalisation is the most accurate recipe for unseen regions (85.2\%) and most colour changes, but fails under noise (13.3\%).
+In many applications, a classifier will be used to classify land cover in a region that it did not see in training. We evaluate whether colour augmentation makes a small CNN more robust to changes in brightness, contrast and saturation on the EuroSAT dataset. We compare it with different kinds of preprocessing such as normalisation. We partition the 27,000 images in the dataset into 10 regions based on their geographic position and use two regions exclusively for final testing. We train 91 CNNs and 17 baseline models. On the locked regions, the accuracy of the plain CNN degrades from 76.5\% to 37.7\% when brightness, contrast or saturation changes. The plain CNN makes many of the same errors as a colours-only model, which uses only six colour numbers for each image. The accuracy of augmentation 0.3 increases by 21.6 points on changes in brightness, contrast or saturation, 8.9 points on other changes and 3.5 points on unchanged images of the locked regions. Per-channel normalisation was the most accurate recipe on the locked regions (85.2\%) and under most colour changes, but it only achieves 13.3\% under noise.
 \end{abstract}
 
 
 \begin{IEEEkeywords}
-satellite image classification, land cover, EuroSAT dataset, convolutional neural networks, robustness, colour augmentation, per-image normalisation, spatial cross-validation, distribution shift
+satellite image classification, land cover, EuroSAT, convolutional neural networks, colour augmentation, image normalisation, robustness, spatial cross-validation
 \end{IEEEkeywords}
 
 
 \section{Introduction}
-We consider a classifier of land cover types, trained on one set of satellite images and then used on others. The new images are not only from different locations. Their colours also differ, because the season, the height of the sun, haze and the processing of the image all change how the same ground looks. When the classifier interprets these differences as changes in the ground, it makes mistakes.
+A classifier is trained on some satellite images, and then used to classify images from other locations. The colours of the same land cover can be different in different images because of the season, the height of the sun, haze, or image processing. The classifier can misinterpret these changes of colours as changes of the ground.
 
 A CNN can be made robust to changes of colours in two ways. The first approach, colour augmentation, is to change the colours of the training images randomly, every time they are used for training. The second approach, preprocessing, is to apply a fixed transformation to every image (for example, dividing it by its average brightness) before it is fed into the CNN. The first approach is usually only tested for robustness to changes of the same kind and magnitude that were used for training. Taori et al.~\cite{taori2020measuring} showed that for ImageNet models the robustness to simulated changes does not carry over to natural changes in most cases.
 
 
-\textit{How can a CNN that does land cover classification from satellite images be made robust to changes in colours and locations, and what does each method teach the model?}
+\textit{Does colour augmentation improve the robustness of a CNN to colour changes in satellite images (EuroSAT), and how does it compare to preprocessing, including in regions the CNN was not trained on?}
 
 
-We have split the research question into four sub-questions. Each of the following hypotheses was written down before the experiments were run.
-
-
+We split this question into four smaller questions and state our expectations for each of them before we ran the experiments.
 \begin{itemize}
-\item \textbf{Q1.} How much accuracy does a plain CNN lose because of changes in colours, and when the region is new to it? \textbf{H1.} The plain CNN loses a large part of its accuracy under colour changes. It scores lower on performance on unseen regions than on a random split of the data.
-\item \textbf{Q2.} What is the model relying on when it gives wrong answers? \textbf{H2.} When it fails, it is not using the shapes of objects, but rather simple colour statistics. The wrong answers of the plain CNN are the same as the answers of a model that only sees these colour statistics.
-\item \textbf{Q3.} How far do learned protection by colour augmentation and built-in protection extend, and what do they cost in accuracy on normal images? \textbf{H3.} Augmentation protects only within the range of changes it practised. Built-in methods are exact for the changes which they cancel out by algebra and give nothing else. Built-in methods lose accuracy on normal images.
-\item \textbf{Q4.} Does the protection hold for real change? \textbf{H4.} In previously unseen regions and on images that are naturally dark or bright, the methods will gain less than they do on simulated changes.
+\item \textbf{Q1.} How much accuracy does the plain CNN lose to colour changes and to new regions? \textit{Expected:} The plain CNN will lose a large fraction of its accuracy to colour changes, and will be less accurate when tested on new regions than on random splits.
+\item \textbf{Q2.} What does the plain CNN rely on when it is wrong? \textit{Expected:} The plain CNN relies on simple colour statistics of the image but not on shapes when it gives wrong answers. The errors of the plain CNN will be similar to the errors of a model that can only see the simple colour statistics.
+\item \textbf{Q3.} What kind of changes to colour does each recipe handle, up to what strength, and what does it cost in accuracy for unchanged images? \textit{Expected:} Colour augmentation will only help within the range of factors for which it was trained. Each type of preprocessing will only remove the changes it is designed to remove, and will not help for other changes. Preprocessing will reduce the accuracy for unchanged images.
+\item \textbf{Q4.} Will the recipes still help when applied to changes in real data, in new regions and on naturally dark or bright photos? \textit{Expected:} For new regions and naturally dark or bright images the recipes will gain less than on simulated changes.
 \end{itemize}
 
 
-What this study contributes is:
+The additions of this report are:
 \begin{itemize}
-\item A region-based evaluation of EuroSAT. Two regions are locked away until the end of the experiment. The region-based split is based on the coordinates stored in the multi-spectral files.
-\item A test of the extent to which colour augmentation protects against arbitrary changes in colour. We use two ranges of colour factors that were practised during training (from 0.7 to 1.3 and 0.5 to 1.5) and also changes in colour that are not of the kind that the augmentation produces.
-\item A comparison of learned protection and built-in protection, and also the algebra that determines which changes a built-in method can counteract exactly.
-\item An explanation of why the plain CNN does not perform well on colour-changed images.
+\item We test the classification of EuroSAT images on regions. We read the position of each image from the multispectral files, grouped the patches into regions, and locked two regions until the final test.
+\item We test how far colour augmentation helps for changes in the same dimensions, but with factors outside the range used during training; and for changes in other dimensions.
+\item We compare colour augmentation to three kinds of preprocessing and look at why the plain CNN fails on changed colours.
 \end{itemize}
 
 
-The code and all the results are available at \url{https://github.com/kadirl/deep-learning-final-project}.
+The code and all results are available at \url{https://github.com/kadirl/deep-learning-final-project}.
 
 
 \section{Related Work}
-In 2019, Helber et al.~\cite{helber2019eurosat} released EuroSAT: 27,000 satellite image patches (Sentinel-2) in 10 land-cover classes, spanning over 34 countries. They obtained 98.57\% accuracy on a random split of the data with a fine-tuned ResNet-50. The patches were taken over the entire year and without atmospheric correction, so the colours of one class vary inside the dataset.
+Helber et al. in 2019 released the dataset EuroSAT~\cite{helber2019eurosat} that contains 27,000 Sentinel-2 image patches in 10 land-cover classes from 34 countries. They reached 98.57\% accuracy on a randomly split dataset with a fine-tuned ResNet-50 CNN. The images are taken at different times of the year, and there is no atmospheric correction. As a result, images in the same class can vary in colours within the dataset.
 
 Hendrycks and Dietterich measured the accuracy degradation for different changes to the images such as noise, blur and changes of contrast~\cite{hendrycks2019benchmarking}. Taori et al. showed that the CNN robustness to simulated image changes does not transfer to natural changes in images~\cite{taori2020measuring}. In general CNNs often learn shortcuts. These shortcuts are easy to learn features in the images, which fail to generalise when the test data changes~\cite{geirhos2020shortcut}.
 
 Images from the same place are similar to each other. This means that a random split of the data into training and test data results in an overestimation of the accuracy on the test data~\cite{roberts2017cross}. We use region splits to test whether improvements of the recipes carry over to regions the model never saw.
 
 
-\section{Data and Splitting}
+\section{Data and Splits}
 
 
 \subsection{Dataset}
-For the images we use the RGB version of the EuroSAT dataset~\cite{helber2019eurosat}. It consists of 27,000 JPG patches of 64 by 64 pixels in 10 classes, with 2,000 to 3,000 patches per class. Although the location of the patch is not stored in the JPG file, the multispectral version of the same patch is stored as a GeoTIFF file, which does store the map location in the header of each file. We read the position of each patch from the headers and converted it to latitude and longitude.
-
-The RGB and multispectral versions of the dataset are only linked by their file names. To check the consistency of these links, we compared the values of the red, green and blue bands of the multispectral file with the JPG of the same name for a random set of 200 patches. The median correlation for these pairs was 0.995 (compared to 0.15 for pairs we deliberately mismatched). For eleven of the 200 pairs, the correlation fell below 0.95. These are all ``Industrial'' or ``Residential'' patches, where the bright roofs are clipped to white in the RGB image.
+We used the RGB version of the EuroSAT dataset~\cite{helber2019eurosat}. It consists of 27000 JPEG images of $64\times64$ pixels, each of 10 different classes (AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River and SeaLake), with 2000 to 3000 patches per class. The JPEG files do not have any information on where the patch is located. However, every patch also exists as a multispectral GeoTIFF file which includes the location of the patch on the map. The RGB and multispectral files of the same patch have the same file name. Using the rasterio library we extracted the position of each patch from the GeoTIFF file and converted it to latitude and longitude.
 
 
 \subsection{Regions}
-Using the positions of the patches, we grouped them into 10 regions with $k$-means clustering. The regions are shown in Fig.~\ref{fig:map}. The regions differ in size (from 955 patches to 6,370 patches) and in composition of classes (the 10 different classes are not evenly distributed in Europe). For instance, 1312 of the 2000 patches of class ``Pasture'' are in one region (the one covering the British Isles). Another region (covering Greece and Cyprus) only has five of the 10 classes.
-
-The locked regions are region 3 (Germany and the Benelux countries, 6370 patches) and region 7 (Finland and the Baltic area, 955 patches). We chose these two regions by drawing a random number (with a fixed random seed) before any model was trained. We only use these two regions for the final test.
-
-We use the other eight regions as development regions. One of them will be a validation region, which is chosen as the smallest region with at least 30 patches of every class. That is region 8 (Romania and Bulgaria, 1551 patches).
+We used $k$-means clustering on the position of the patches to divide them into 10 different regions (see Fig.~\ref{fig:map}). The regions are all different in size, ranging from 955 to 6370 patches. They also have different numbers of instances of each class. For instance, 1312 of the 2000 patches of the Pasture class are in the region of the British Isles, and the region containing Greece and Cyprus only has 5 of the 10 classes. Before training any model, we chose two regions at random (with a fixed seed) to be locked regions, and we would only use them for the final test: region 3 (Germany and the Benelux countries) which has 6370 patches and region 7 (Finland and the Baltic area) which only has 955 patches. The remaining 8 regions are used for development and validation. The region used for validation is region 8 (Romania and Bulgaria) which has the smallest size (1551 patches) among the development regions with at least 30 patches of each class.
 
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figs/region_map.png}
-\caption{Map of the 10 regions. The crosses indicate the two locked regions.}
+\caption{The map of the 10 regions (the two locked regions are marked as `locked').}
 \label{fig:map}
 \end{figure}
 
 
-\subsection{Splitting the Regions}
-For each region fold, each development region became the test set once, after training on the six other regions and selecting the best epoch using the validation region (region 8, except when region 8 was the test region, when region 2 was the validation region). This is spatial cross-validation~\cite{roberts2017cross} with eight folds.
-
-For the random folds, we first shuffled the development patches and then dealt them into eight groups (of the same size as the regions) and used them as the test and validation regions in the same way.
-
-For the final test, the model was trained on the seven development regions and the best epoch was selected on region 8. The test set was the two locked regions (7,325 patches).
-
-Out of the 19,675 patches in the development regions, 2287 (12\%) were within 150 km of a locked patch. In other words, the locked regions are not fully independent of the training data.
+\subsection{Splits}
+We use three kinds of splits to evaluate the model. In the case of region folds, one of the development regions is the test set, the model is trained on the other six development regions, and the epoch to use is chosen by performance on the validation region (region 8, or region 2 when region 8 is the test region), resulting in eight region folds~\cite{roberts2017cross}. In the case of random folds, we use the same procedure, but instead of using the eight development regions, we split them into eight random groups of the same sizes. For the final test, we train on the seven development regions except region 8, choose the best epoch on region 8, and use the two locked regions as the test set (7325 patches). 2485 of the development patches (19675, 13\%) are within 150km of a locked region patch.
 
 
 \section{Methods}
 
 
 \subsection{Models}
-First we describe two convolutional neural networks (CNNs) and then two baselines without convolutional layers. Our small CNN has three blocks, each consisting of a $3\times3$ convolution, a ReLU activation, and a $2\times2$ max pooling. The blocks contain 16, 32 and 64 filters, respectively. The final layers are a hidden layer of 64 units and the output layer. The model has a total of 286,000 weights. The larger CNN is similar to the smaller one, but has 32, 64 and 128 filters, uses $5\times5$ convolutions and $3\times3$ max pooling with stride 2. It has 784,000 weights. Logistic regression is one linear layer on the standardised pixels. Finally, the colours-only model is one linear layer on six numbers per image: the average and the standard deviation of the red, green and blue channels. It cannot see any shape.
+The small CNN has three blocks of 16, 32, and 64 filters. Each block consists of a $3\times3$ convolution, ReLU activation, and $2\times2$ max pooling. The output of the three blocks is passed to a fully connected hidden layer (64 units) and a fully connected output layer. The small CNN has 286,000 weights. The larger CNN has three blocks with 32, 64, and 128 filters, using $5\times5$ convolution kernels, and $3\times3$ max pooling with stride 2. It has 784,000 weights. The logistic regression model is a single linear layer on top of the standardised pixel values. The colours-only model is also a single linear layer, on top of six numbers per image, which are the average and standard deviation of the red, green and blue channels in the image. This model has no information about the shapes in the image.
 
 
-\subsection{Training Settings}
-Each model is trained with Adam, learning rate 0.001 and batch size 128, for 30 epochs, in PyTorch. We keep the weights of the epoch with the lowest loss on the validation region. The seed determines the initial weights, order of images in the mini-batch, and the random changes in colours. Therefore, two recipes using the same seed will have the same initial weights. For each fold run, we only use one seed, and for the final runs, we use three seeds and report the average and standard deviation of the three runs. For the logistic regression model, we set the learning rate to 0.0001 and weight decay to 0.001, which are the best of nine settings tested on one fold.
+\subsection{Training}
+All CNNs were trained with Adam (learning rate 0.001, batch size 128, 30 epochs) using the PyTorch library. We use the weights of the epoch with the lowest loss on the validation region. For all runs on the folds we use a single seed, but for the final runs we use 3 different seeds. The results of these runs are reported with both the average and the standard deviation. Two recipes with the same seed start from the same weights. For the logistic regression model, a learning rate of 0.0001 and a weight decay of 0.001 were used. We found this to be the best setting out of 9 different settings on one of the folds.
 
 
-\subsection{Training Recipes}
-Table~\ref{tab:recipes} gives the eight training recipes. The colour changes used are the standard definitions from the literature: brightness change multiplies every pixel by a factor; contrast change moves each pixel towards or away from the average grey level of its image; saturation change moves each pixel towards or away from its own grey value. The colour augmentation recipe picks a random factor from a specified range for each of the three changes, and applies them to each image in a random order. The two versions of the colour augmentation recipe differ by the ranges they sample from: augmentation 0.3 ranges from 0.7 to 1.3 and augmentation 0.5 ranges from 0.5 to 1.5.
-
-The pair control and same-answer training recipes each show the normal image and a randomly augmented copy of the same image to the model on each training step, and sum their cross-entropy losses. The same-answer training recipe additionally adds a penalty equal to the Jensen-Shannon divergence between the two predicted distributions, multiplied by a weight. This is our version of consistency training. We tried both 1 and 5 for this weight on one fold, and chose 1 as it yielded the higher validation accuracy. The purpose of the pair control is to determine whether a gain from same-answer training is due to the penalty or to the fact that the model sees the normal image as well as an augmented image.
+\subsection{Recipes}
+The six training recipes are given in Table~\ref{tab:recipes}. A brightness change is a multiplication of all pixel values by one factor. A contrast change moves every pixel towards or away from the average gray level of the whole image. A saturation change moves each pixel towards or away from its own gray value. In the colour augmentation recipes, each time a training image is used, a new random factor is selected for each of the three changes. Then the three changes are applied to the image in random order. In augmentation 0.3, these factors are randomly selected between 0.7 and 1.3. In augmentation 0.5, they are selected between 0.5 and 1.5. The remaining three recipes do not use augmentation, but use preprocessing.
 
 
 \begin{table}[!t]
-\caption{The training recipes}
+\caption{The six training recipes}
 \label{tab:recipes}
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{|l|l|p{0.44\columnwidth}|}
+\begin{tabular}{|l|l|p{0.40\columnwidth}|}
 \hline
-\textbf{Recipe} & \textbf{Kind} & \textbf{What the recipe does} \\ \hline
-Plain & none & no protection \\ \hline
-Augmentation 0.3 & learned & random colour factors from 0.7 to 1.3 \\ \hline
-Augmentation 0.5 & learned & random colour factors from 0.5 to 1.5 \\ \hline
-Pair control & learned & train on the image and one augmented copy of it \\ \hline
-Same-answer training & learned & the pair + penalty if the answers differ \\ \hline
-Brightness norm. & built-in & divide each image by its own average brightness \\ \hline
-Per-channel norm. & built-in & standardise each image's colour channels \\ \hline
-Grayscale & built-in & remove the colour \\ \hline
+\textbf{Recipe} & \textbf{Type} & \textbf{Description} \\ \hline
+Plain & none & Trained on the images as they are \\ \hline
+Augmentation 0.3 & augmentation & Random factors uniformly between 0.7 and 1.3 \\ \hline
+Augmentation 0.5 & augmentation & Random factors uniformly between 0.5 and 1.5 \\ \hline
+Brightness norm. & preprocessing & Each image divided by its own average brightness \\ \hline
+Per-channel norm. & preprocessing & Standardise each colour channel of each image \\ \hline
+Grayscale & preprocessing & Remove the colour (grayscale) \\ \hline
 \end{tabular}
 \end{table}
 
 
 \subsection{Test Conditions}
-All trained models are tested on 30 different versions of the images in their test region (see Fig.~\ref{fig:examples}). The first version is the normal image. Then there are 12 versions of each image that are the practised kind of change: brightness, contrast and saturation, changed to 0.25, 0.5, 1.5 or 2.0 times their original values. The 0.5 and 1.5 values are outside the range of augmentation 0.3 and on the edge of the range of augmentation 0.5. The 0.25 and 2.0 values are outside both ranges. The last sixteen versions are each a different kind of change, which augmentation never produced. They are: gamma correction at 0.5, 0.7, 1.5 and 2.0; haze, which mixes the image with light gray at 0.2 and 0.4; white balance warm and cool; hue shift of both plus and minus 0.1 and both plus and minus 0.2; Gaussian blur at two levels and Gaussian noise at two levels. The last version is a probe. We explain it with the results for the second question. After each change is applied, the image is rounded to the nearest 8-bit value.
+We test each model on 30 versions of each test image (Fig.~\ref{fig:examples}). These versions are created by applying fixed factors to the images. They are only used for testing, and are not used during training. The first version is the unchanged image. The next 12 versions are changes of brightness, contrast or saturation with a factor of 0.25, 0.5, 1.5 or 2.0. We call 0.5 and 1.5 mild changes, and 0.25 and 2.0 strong changes. Mild changes are just outside the range of colour augmentation 0.3 and on the edge of the range of augmentation 0.5. Strong changes are outside of the ranges of both augmentations. The remaining 16 versions are other changes to the images that are not done by the colour augmentations: gamma correction (0.5, 0.7, 1.5, 2.0), haze (0.2, 0.4), white balance (warm and cool), hue shift ($\pm$0.1, $\pm$0.2), blur (2 levels) and noise (2 levels). The last version is an additional test, which we will explain with the results of the second question. After each change, the image is rounded to 8 bits.
 
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figs/changes_examples.png}
-\caption{The 30 test conditions for one patch of the Residential class.}
+\caption{The 30 test conditions for one patch from the class Residential.}
 \label{fig:examples}
 \end{figure*}
 
 
-\subsection{What Algebra Already Guarantees About the Built-In Recipes}
-Some results of the built-in recipes can be known beforehand. For instance, if brightness of the image is changed, every pixel is multiplied by the same number. If we divide the image by the average brightness, the multiplying constant is removed. The brightness, contrast, haze and white balance changes all multiply each colour channel by one number, then add another one (two numbers for each channel). Per-channel standardisation removes any such pair of numbers. A saturation change does not change the gray value of each pixel, so a grayscale input does not change. These cases are listed in Table~\ref{tab:algebra}. All of them hold up to clipping and rounding errors when converting to 8 bits. In these cases the experiment only serves as a check. The real question is what happens in the other cases, what happens in new regions and what happens on naturally dark images.
+\subsection{Changes That Preprocessing Removes}
+For some of the preprocessing methods, the results are known before testing. For instance, a brightness change changes all pixel values by one factor, and dividing all pixels by the average brightness removes this change. Brightness changes, contrast changes, haze and white balance changes change the values of each colour channel by multiplying by one number and adding a second number. Per-channel normalisation removes any such combination of numbers. The saturation change does not change the gray value of each pixel, so a grayscale image is unaffected by a saturation change. All such cases are listed in Table~\ref{tab:removes}. These results hold up to clipping and rounding to 8 bits.
 
 
 \begin{table}[!t]
-\caption{Changes that are exactly cancelled by a built-in recipe}
-\label{tab:algebra}
+\caption{Changes that are removed exactly by a type of preprocessing}
+\label{tab:removes}
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -192,15 +171,15 @@ Saturation & no & no & yes \\ \hline
 
 
 \subsection{Measures}
-We report accuracy in percent. Since the regions differ in the composition of classes, we also computed the balanced accuracy, which is the average of how many patches from each class are found correctly. We performed 116 CNN training runs: 64 on region folds, 16 on random folds and 36 final runs.
+We measure the accuracy of the models in percent. The different regions contain different classes in different amounts, so we also computed the balanced accuracy, which is the average of the accuracy per class. We train 91 CNNs in total, 48 on region folds, 16 on random folds and 27 final runs. The two baselines have 17 runs in total.
 
 
 \section{Results}
-All results are accuracy in percent. For the locked regions, we show the average of the three different seeds with the standard deviation of the seeds after the $\pm$. For the results on the different folds, we show the average and standard deviation over the eight folds. For ``Practised'' and ``Different'' in Table~\ref{tab:main}, we average over the results on all 12 different versions of the test images when using the practised kind of changes, and all 16 different versions of the images when using a different kind of changes.
+Table~\ref{tab:main} shows the accuracy for the locked regions. The column ``brightness, contrast, saturation'' is the average over the 12 versions of the images with these changes, and ``other changes'' is the average over the 16 versions with other changes.
 
 
 \begin{table}[!t]
-\caption{The accuracy on the locked regions}
+\caption{Accuracy on the locked regions (average $\pm$ standard deviation over three seeds)}
 \label{tab:main}
 \centering
 \footnotesize
@@ -208,20 +187,17 @@ All results are accuracy in percent. For the locked regions, we show the average
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{|l|c|c|c|}
 \hline
-\textbf{Recipe} & \textbf{Normal} & \textbf{Practised} & \textbf{Different} \\ \hline
+\textbf{Recipe} & \textbf{Unchanged} & \textbf{\shortstack{Brightness, contrast,\\saturation}} & \textbf{Other changes} \\ \hline
 \multicolumn{4}{|l|}{\textit{Small CNN}} \\ \hline
 Plain & $76.5\pm3.2$ & $37.7\pm1.2$ & $39.4\pm1.6$ \\ \hline
 Augmentation 0.3 & $80.0\pm1.5$ & $59.3\pm2.1$ & $48.3\pm2.7$ \\ \hline
 Augmentation 0.5 & $79.6\pm0.2$ & $69.4\pm1.3$ & $53.6\pm0.9$ \\ \hline
-Pair control & $81.2\pm0.4$ & $58.2\pm1.4$ & $46.7\pm1.4$ \\ \hline
-Same-answer training & $80.7\pm0.9$ & $58.4\pm0.5$ & $48.0\pm2.0$ \\ \hline
 Brightness norm. & $78.3\pm0.6$ & $56.6\pm3.0$ & $41.8\pm1.1$ \\ \hline
 Per-channel norm. & $85.2\pm1.6$ & $77.8\pm0.3$ & $67.6\pm1.0$ \\ \hline
 Grayscale & $75.7\pm0.9$ & $51.8\pm0.9$ & $48.5\pm0.3$ \\ \hline
 \multicolumn{4}{|l|}{\textit{Larger CNN}} \\ \hline
 Plain & $82.2\pm2.4$ & $42.7\pm2.1$ & $43.4\pm2.5$ \\ \hline
 Augmentation 0.3 & $83.3\pm1.3$ & $67.1\pm3.7$ & $55.2\pm4.6$ \\ \hline
-Same-answer training & $82.8\pm1.8$ & $63.9\pm0.8$ & $53.5\pm0.6$ \\ \hline
 Per-channel norm. & $85.5\pm3.8$ & $78.8\pm4.6$ & $66.6\pm3.5$ \\ \hline
 \multicolumn{4}{|l|}{\textit{Baselines}} \\ \hline
 Logistic regression & $34.9\pm4.3$ & $27.4\pm1.6$ & $25.5\pm1.7$ \\ \hline
@@ -233,180 +209,173 @@ Colours-only model & $59.9\pm0.5$ & $36.7\pm0.5$ & $39.1\pm0.1$ \\ \hline
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.9\textwidth]{figs/main_bars.png}
-\caption{The small CNN on the locked regions. Bars show the average over the three seeds, error bars indicate the standard deviation over the three seeds.}
+\caption{The small CNN evaluated on the locked regions. The bar height is the average accuracy over three seeds, the error bar is the standard deviation.}
 \label{fig:bars}
 \end{figure*}
 
 
-\subsection{Q1: How Much Does the Plain CNN Lose?}
-On the locked regions the plain small CNN achieves 76.5\% accuracy on normal images. The accuracy on the practised kind of change averages 37.7\%, and on the different kind of change it is 39.4\% (Table~\ref{tab:main}, Fig.~\ref{fig:bars}). The larger CNN does better on the normal images (82.2\%), but loses about as much (down to 42.7\% and 43.4\%). Some of the single changes cause the plain CNN to perform nearly as well as randomly guessing. For example, changing the brightness to 0.25 causes the model to score 15.2\% (10\% is the expected score if randomly guessing when there are 10 classes), and changing the contrast to 0.25 causes it to score 11.4\%.
+\subsection{Q1: How Much Accuracy Does the Plain CNN Lose?}
+The accuracy of the plain small CNN on unchanged images is 76.5. However, when the images are changed, the accuracy drops to 37.7 for changes of brightness, contrast and saturation and 39.4 for the other changes (Table~\ref{tab:main}, Fig.~\ref{fig:bars}). The larger CNN is more accurate on the unchanged images (82.2), but loses about as much accuracy when the images are changed (42.7, 43.4). The result is close to guessing (10 with 10 classes) when we change only brightness to 0.25 (15.2) or contrast to 0.25 (11.4).
 
-A new region is not free: it costs accuracy. On the random folds, the plain CNN reaches 83.9 $\pm$ 1.6\% accuracy. On the region folds, the same model reaches only 68.8 $\pm$ 14.5\%. Moreover, the result depends heavily on the region: the scores are from 40.8\% (Greece \& Cyprus) to 82.8\% (Romania \& Bulgaria); see Table~\ref{tab:regions}. The ``Colour Distance'' column in Table~\ref{tab:regions} describes the distance between the average colours of the test region and the average colours of the training regions. The loss in accuracy is similar when using balanced accuracy: the plain CNN reaches 83.3\% on random folds and 67.2\% on region folds. This means that the uneven class distribution of the test regions does not explain the performance drop. The result supports H1.
+We find that the accuracy of the CNN also drops when we test it on a new region of the Earth. The average accuracy of the plain small CNN is 83.9 $\pm$ 1.6 for the random folds, but only 68.8 $\pm$ 14.5 for the region folds. The accuracy depends strongly on the region, from 40.8 for Greece and Cyprus to 82.8 for Romania and Bulgaria (Table~\ref{tab:regions}). The balanced accuracy shows the same drop (83.3 on random folds, 67.2 on region folds), so this is not due to the uneven mix of classes in the regions. This is consistent with our first expectation.
 
-The two baseline models show how much information there is in the colours alone. The colours-only model sees only 6 numbers for each image. It reaches 59.9\% on the normal images on the locked regions. Logistic regression sees all 12,288 pixel values and reaches only 34.9\%.
+The colours-only model only sees six numbers for each image. It gets an accuracy of 59.9 on the unchanged images of the locked regions. Logistic regression gets an accuracy of only 34.9, but it sees all the 12,288 pixel values of each image.
 
 
 \begin{table*}[!t]
-\caption{The accuracy on normal images for each test region (small CNN)}
+\caption{Accuracy on unchanged images of each of the test regions (small CNN)}
 \label{tab:regions}
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\setlength{\tabcolsep}{6pt}
-\begin{tabular}{|l|c|c|c|c|c|}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{|l|c|c|c|c|c|c|c|}
 \hline
-\textbf{Test region} & \textbf{Patches} & \textbf{Colour distance} & \textbf{Plain} & \textbf{Augmentation 0.3} & \textbf{Per-channel norm.} \\ \hline
-0 Iberian Peninsula & 2466 & 1.05 & 54.7 & 55.8 & 62.0 \\ \hline
-1 British Isles & 3460 & 0.77 & 65.8 & 56.1 & 68.3 \\ \hline
-2 France, NW Italy & 4255 & 0.40 & 78.1 & 73.2 & 77.4 \\ \hline
-4 S. Scandinavia, Baltic coast & 2323 & 0.88 & 80.9 & 85.9 & 81.8 \\ \hline
-5 Italy, Adriatic & 1247 & 0.48 & 75.5 & 67.1 & 77.4 \\ \hline
-6 Central-eastern Europe & 3243 & 0.55 & 72.0 & 73.6 & 72.2 \\ \hline
-8 Romania, Bulgaria & 1551 & 0.19 & 82.8 & 81.3 & 84.7 \\ \hline
-9 Greece, Cyprus & 1130 & 1.27 & 40.8 & 59.5 & 60.3 \\ \hline
-Average of region folds &  &  & 68.8 & 69.1 & 73.0 \\ \hline
-Average of random folds &  &  & 83.9 & 81.6 & n/a \\ \hline
-Locked regions (3 and 7) & 7325 & 0.66 & 76.5 & 80.0 & 85.2 \\ \hline
+\textbf{Test region} & \textbf{Patches} & \textbf{Plain} & \textbf{Aug. 0.3} & \textbf{Aug. 0.5} & \textbf{Bright. norm.} & \textbf{Per-ch. norm.} & \textbf{Grayscale} \\ \hline
+0 Iberian Peninsula & 2466 & 54.7 & 55.8 & 55.2 & 50.2 & 62.0 & 51.8 \\ \hline
+1 British Isles & 3460 & 65.8 & 56.1 & 54.7 & 57.8 & 68.3 & 58.9 \\ \hline
+2 France, NW Italy & 4255 & 78.1 & 73.2 & 75.9 & 69.1 & 77.4 & 72.2 \\ \hline
+4 S. Scandinavia, Baltic coast & 2323 & 80.9 & 85.9 & 84.4 & 82.7 & 81.8 & 83.0 \\ \hline
+5 Italy, Adriatic & 1247 & 75.5 & 67.1 & 73.6 & 66.4 & 77.4 & 77.2 \\ \hline
+6 Central-eastern Europe & 3243 & 72.0 & 73.6 & 67.6 & 72.1 & 72.2 & 68.2 \\ \hline
+8 Romania, Bulgaria & 1551 & 82.8 & 81.3 & 79.5 & 79.2 & 84.7 & 80.6 \\ \hline
+9 Greece, Cyprus & 1130 & 40.8 & 59.5 & 61.6 & 66.0 & 60.3 & 45.9 \\ \hline
+Average of region folds &  & 68.8 & 69.1 & 69.1 & 67.9 & 73.0 & 67.2 \\ \hline
+Average of random folds &  & 83.9 & 81.6 & n/a & n/a & n/a & n/a \\ \hline
+Locked regions (3 and 7) & 7325 & 76.5 & 80.0 & 79.6 & 78.3 & 85.2 & 75.7 \\ \hline
 \end{tabular}
 \end{table*}
 
 
 \subsection{Q2: What Does the Plain CNN Rely On?}
-As we can see from Fig.~\ref{fig:answers}, the plain CNN does not distribute its answers over many different classes when the brightness decreases. At brightness 0.5, 54\% of all answers are Forest, 34\% are HerbaceousVegetation. At brightness 0.25, it is 76\% Forest and the rest is HerbaceousVegetation.
+When the brightness of the image changes, the plain CNN does not distribute its answers over many classes (Fig.~\ref{fig:answers}). At brightness 0.5, the plain CNN gives 54\% of its answers as Forest and 34\% as HerbaceousVegetation. When the brightness is 0.25, 76\% of the answers are Forest and the rest are HerbaceousVegetation.
 
-Decreasing the brightness of the image has two effects: it makes the image darker, and it decreases the differences between the pixels. To separate these effects, we created a probe called ``darker, same contrast'', which takes the image and subtracts a constant value from it. This makes the average of the pixels half as much as before, but the differences between pixels are the same. Similarly, the contrast parameter of 0.5 makes the difference between the pixels half as much as before but keeps the average pixel value the same. Both effects are harmful to the accuracy of the plain CNN: 40.0 for the darker image (the probe), 26.8 for the flatter image (contrast 0.5), and 24.3 for both together (brightness 0.5). The effects bias the answers toward different classes: the darker image will be called Forest (34\%) or Highway (22\%), while the flatter image will be called HerbaceousVegetation (66\%). In other words, for the plain CNN, a dark image is like a forest and an image with little contrast is like herbaceous vegetation.
+When the brightness goes down, the image becomes darker and the differences between pixels become smaller. To see the effect of these two things separately, we added an extra test called ``darker, same contrast''. We subtract one number from the whole image so the average value becomes half, but the difference between the values of two pixels does not change. In the test with contrast 0.5 the difference between two pixels is halved, and the average value is unchanged. Both changes lead to a lower accuracy of the plain CNN (40.0 on the darker image, 26.8 on the images with less contrast, 24.3 on the images with brightness 0.5 which does both). The darker image is called Forest (34\%) or Highway (22\%), and the image with less contrast is called HerbaceousVegetation (66\%).
 
-The colours-only model also makes these mistakes. For example, at brightness 0.25, the colours-only model answers Forest for 80\% of the images, at contrast 0.5 it answers HerbaceousVegetation for 46\% of images. At brightness 0.5 the plain CNN and the colours-only model give the same answer for 68\% of the test images. 67\% of the wrong answers of the plain CNN at brightness 0.5 are the same wrong answer that the colours-only model gives. In contrast, for the CNN with per-channel normalisation, only 19\% of answers at brightness 0.5 are equal to the answers of the colours-only model. Thus, we can support the hypothesis H2 for the darkening and the loss of contrast: on such images, the plain CNN is not much different from a classifier of colour statistics. The agreement is weaker when the image is only darkened, the probe ``darker, same contrast'': 40\% of answers are equal.
+At brightness 0.5, the plain CNN and the colours-only classifier have the same answer for 68\% of the test images, and 67\% of the times when the plain CNN is wrong, it gives the same wrong answer as the colours-only classifier. For the per-channel normalisation, only 19\% of the answers at brightness 0.5 are the same as the answers of the colours-only classifier. For the image ``darker, same contrast'', the answers of the plain CNN are 40\% the same as the answers of the colours-only classifier. So when an image is made darker and flatter, the plain CNN acts like a classifier that uses only colour statistics. This is also as expected.
 
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figs/where_answers_go.png}
-\caption{The share of each class in the answers of the plain small CNN on the locked regions.}
+\caption{The percentage of each class in the answers of the plain small CNN on the locked regions.}
 \label{fig:answers}
 \end{figure}
 
 
-\subsection{Q3: How Far Does Each Protection Reach?}
+\subsection{Q3: Which Changes Does Each Recipe Handle?}
 
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.95\textwidth]{figs/range.png}
-\caption{The accuracy on the locked regions for different strengths of the change (the orange band indicates the strength range practised by augmentation 0.3, and the green band indicates the range practised by augmentation 0.5).}
+\caption{The accuracy on the locked regions for each factor of the change. The bands are the factor ranges the augmentation 0.3 and augmentation 0.5 models trained on.}
 \label{fig:range}
 \end{figure*}
 
 
-\subsubsection{Augmentation}
-Augmentation 0.3 practised factors between 0.7 and 1.3 (Fig.~\ref{fig:range}). At the factors 0.5 and 1.5 (just outside the range) the accuracy of augmentation 0.3 is 69.0 on average. That is 11 points below its performance on normal images and 25 points above the plain CNN. At the extreme values of 0.25 and 2.0 the accuracy is 49.5. Since augmentation 0.5 practised a wider range it is more accurate further out of the range: at 0.5 and 1.5 we get 76.6 and at 0.25 and 2 we get 62.2. The protection does not suddenly stop at the boundary of the range. It gradually fades with distance from the range. Hence the claim ``only inside'' the practised range in H3 was too strong. At brightness 0.25 augmentation 0.3 does not protect against the change (its accuracy is 17.2 against the plain CNN's 15.2) but augmentation 0.5 does protect (at 48.4).
+\subsubsection{Colour Augmentation}
+Fig.~\ref{fig:range} shows the accuracy against the factor of the change of brightness, contrast or saturation. On mild changes, the accuracy of augmentation 0.3 is 69.0, which is 11 points below the accuracy on unchanged images, but 25 points above the accuracy of the plain CNN (43.9). For strong changes, it gets 49.5. The model trained on a wider range of changes (augmentation 0.5) does better on both mild and strong changes (76.6 and 62.2). The improvement over the plain CNN does not stop at the edge of the range of changes used in training, but gets smaller further away from this range. For example, at a brightness of 0.25, the accuracy of augmentation 0.3 is 17.2, slightly above the accuracy of 15.2 of the plain CNN; but the model trained with augmentation 0.5 has accuracy 48.4.
 
-A different kind of change benefits less from colour augmentation. Averaged over the 16 test conditions of the other change the gain is 8.9 points over the plain CNN, while the gain over the practised kind of change is 21.6 points. The gain depends on the change (Fig.~\ref{fig:heat}). For gamma and white balance the gain is large (19-28 points and 14 and 20 points). For haze and two of the four hue shifts the gain is small (5 and 7 points). And for noise and strong blur the gain is negative (16 points below the plain CNN at the lower noise level, and 9 points below at the stronger blur). Thus colour augmentation gives some protection for changes of tone and colour other than the practised ones, but no protection against noise and blur.
-
-
-\subsubsection{Same-Answer Training}
-Adding the penalty of same-answer training does not add any measurable benefit. The small CNN trained with this method scores 58.4 and 48.0 on the practised kind of change and a different kind of change respectively. This is similar to the pair control result (58.2 and 46.7) and worse than the result of colour augmentation 0.3 (59.3 and 48.3). We expected that the penalty would push the model to extrapolate the protection to changes outside the practised range. At the change factors of 0.25 and 2.0 same-answer training scores 48.1 and augmentation 0.3 scores 49.5. On the larger CNN the same-answer training method scores 3 points below augmentation 0.3 on the practised kind of change, which is within the spread observed across the different seeds.
+On other changes, the gain is smaller. Averaged over the 16 different changes, we gain 8.9 points over the plain CNN, compared to 21.6 points on changes of brightness, contrast and saturation. The gain depends strongly on the change (Fig.~\ref{fig:heat}). The gain is largest for gamma (19-28 points) and white balance (14 and 20 points), and small for haze (5 and 7 points) and for two of the four hue shifts. The accuracy is even worse than for the plain CNN for noise (16 points lower at the lower noise level) and strong blur (9 points lower).
 
 
-\subsubsection{Built-In Recipes}
-The three `built-in' recipes all cancel out the changes they were supposed to address. See Table~\ref{tab:algebra} and Fig.~\ref{fig:heat}. For instance, brightness normalisation gives accuracies between 74.7 and 77.6 at different brightness levels (0.25 to 1.5) whereas the normal images give 78.3. At brightness factor 2.0, however, the score drops to 66.8 because many pixels have become all-white before the normalisation is applied. Per-channel normalisation achieves scores of 81.3 to 85.4 for brightness up to a factor of 1.5, for all four contrast levels, as well as for haze and white balance. The grayscale model scores 75.4 to 75.7 for all saturation factors.
+\subsubsection{Preprocessing}
+The three kinds of preprocessing are successful at removing the changes listed in Table~\ref{tab:removes} (Fig.~\ref{fig:heat}). For example, the accuracy for brightness normalisation at brightness levels 0.25 to 1.5 is between 74.7\% and 77.6\%, compared to 78.3\% on unchanged images. At brightness 2.0 it decreases to 66.8\%, since many pixels are already white in the image before the division. Per-channel normalisation achieves 81.3-85.4\% accuracy on brightness levels up to 1.5, at all 4 levels of contrast, and also under haze and white balance. The grayscale model achieves 75.4-75.7\% for all saturation factors.
 
-In cases outside of the ones the recipe is designed to cancel, the three built-in protection methods behave differently. Brightness normalisation does very poorly, achieving only 20.4 accuracy at contrast factor 0.25. The grayscale model is the weakest for changes to brightness: 9.7 accuracy for brightness factor 0.25. Per-channel normalization holds up to a certain degree for gamma changes (accuracies between 83.2 and 85.3) and hue shifts (between 68.7 and 78.3), despite the algebra of the transformation not guaranteeing this.
+For changes not included in Table~\ref{tab:removes}, the three kinds of preprocessing behave differently. Brightness normalisation does badly on the change of contrast to 0.25 (20.4), and so does grayscale for the change of brightness to 0.25 (9.7). However, per-channel normalisation still does well on the changes of gamma (83.2 to 85.3) and the hue shifts (68.7 to 78.3), although these are not in Table~\ref{tab:removes}.
 
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figs/heatmap_all.png}
-\caption{The accuracy of the small CNN on the locked regions for every recipe and test condition, averaged over three seeds.}
+\caption{The accuracy of the small CNN on the locked regions for all recipes and all test conditions, averaged over three seeds.}
 \label{fig:heat}
 \end{figure}
 
 
-\subsubsection{Cost of Built-In Recipes}
-For the third question we hypothesised that the built-in recipes would lose some accuracy on normal images. However none of them do. Brightness normalisation and grayscale are within two points of the plain CNN on normal images. Indeed, per-channel normalisation is the best recipe on normal images of the locked regions, with 85.2 $\pm$ 1.6. That is 8.7 points above the plain CNN, and it is above the plain CNN in each of the three seeds. But the cost is apparent on noisy and blurred images. In the case of Gaussian noise, it drops to 13.3, which is far below the 44.8 of the plain CNN. Under blur, it is 4 to 10 points below the plain CNN. The reason for the noise result is that dividing an image by its own small standard deviation makes the noise in the image large.
+\subsubsection{Cost on Unchanged Images}
+We expected to pay a price for preprocessing in terms of accuracy on unchanged images, but none of the three kinds of preprocessing does. The accuracies of brightness normalisation and grayscale are within two points of the plain CNN. The per-channel normalisation in fact is the most accurate recipe of Table~\ref{tab:main} on unchanged images (85.2 $\pm$ 1.6) for the locked regions, and is above the plain CNN with each of the three seeds (by 8.7 points on average). The price of this method is visible for the changes of noise and blur. For the change of noise, its accuracy falls to 13.3, far below the 44.8 of the plain CNN. For the changes of blur, it is 4 to 10 points below the plain CNN. This happens because dividing an image by its small standard deviation makes the noise large.
 
 
-\subsection{Q4: Performance on New Regions and Natural Light}
+\subsection{Q4: New Regions and Natural Light}
 
 
 \subsubsection{New Regions}
-Since the locked regions were never used in training for any of our models, we can already see the effect on unseen regions in the Normal column of Table~\ref{tab:main}. In this column, augmentation 0.3 shows a 3.5 point improvement over the plain CNN (and is ahead in each of the three seeds, by 0.9 to 6.9 points). However, when we average over the eight region folds the average gain of augmentation 0.3 is only 0.3 points. It is ahead on four regions and behind on four regions (Table~\ref{tab:regions}). The gains of augmentation on the practised changes (21.6 points) are large compared to the gains in a new region, which are small and unsteady. H4 is therefore supported for augmentation. The gains of per-channel normalisation are more consistent: 8.7 points on the locked regions and 4.2 points on the folds. On the folds it is ahead for 7 of the 8 regions. It is the only recipe that appears to help in new regions reliably.
+None of the models has seen the images of the locked regions in training. The effect of this new region is therefore already visible in the first column of Table~\ref{tab:main}, labeled ``unchanged''. Here, augmentation 0.3 has a gain of 3.5 points over the plain CNN and is above it with each of the three random seeds (0.9 to 6.9 points). However, averaged over the eight region folds, the gain is only 0.3 points: it is ahead on four regions and behind on the other four (Table~\ref{tab:regions}). The gains of per-channel normalisation are more steady: it gains 8.7 points on the locked regions and 4.2 points on the folds (above the plain CNN on 7 of the 8 regions).
 
-On the random folds, augmentation 0.3 is 2.3 points worse than the plain CNN (81.6 vs 83.9). So, when the test images are taken from regions the model was trained on, the augmentation reduces accuracy slightly. When the test images are taken from other regions, it improves accuracy slightly.
-
-Regions that are more distant in colour space from the training regions are harder for a plain CNN. We find a Spearman correlation of $-0.76$ (between the performance of the plain CNN and the average colour distance from the training regions) over the 8 region folds. The gains of the recipes tend to increase with the colour distance (correlation between $+0.55$ and $+0.65$). The largest gains are found for Greece and Cyprus, the region with the largest colour distance. Given only 8 regions and one seed per fold, a correlation below 0.74 is not significant at the 5\% level, so we can only say that the trend of the gains suggests some benefit.
+For random folds, augmentation 0.3 is in fact 2.3 points below the plain CNN (81.6 compared to 83.9). So it costs a little accuracy on regions seen in training, and gains a little on new regions.
 
 
 \subsubsection{Natural Light}
-Images are labelled with no date taken, so we cannot group the data by season. Instead, we score each image by its brightness relative to other images of the same class and then partition the locked test images into ten groups from darkest to brightest (Fig.~\ref{fig:natural}). The plain CNN scores 52.5 on the darkest group and 74.7 on the brightest group, against about 80 in the middle groups. Augmentation 0.3 gains 7.3 points on the darkest group and 10.8 points on the brightest group. For comparison, at simulated brightness 0.5 augmentation 0.3 gained 35.6 points. Meanwhile, per-channel normalisation gains 25.0 points on the darkest group. So the gain of augmentation exists on naturally dark and bright images, but it is several times smaller than what we saw in the simulated test. A caveat is that a naturally dark image may differ from others in terms of what is on the ground, not just in terms of light.
+The images of EuroSAT are not labelled by date of acquisition, so we cannot divide them by season. Instead, we computed a score of the brightness of each image in the test set compared to the other images of its class. We then sorted the locked test images into 10 groups from the darkest to the brightest (Fig.~\ref{fig:natural}). The plain CNN performs worst on the darkest images (accuracy of 52.5), whereas it performs best on the brightest (74.7). In the middle groups, the accuracy is about 80. Augmentation 0.3 gives a gain of 7.3 points on the darkest group and 10.8 points on the brightest group. It gave a gain of 35.6 points for the change of brightness to 0.5. The gain of per-channel normalisation on the darkest group is 25.0 points. This is in agreement with our fourth expectation.
 
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figs/natural_brightness.png}
-\caption{The accuracy on normal images of the locked regions, for different natural brightnesses of the images.}
+\caption{Accuracy on the unchanged images of the locked regions for each of the recipes (the patches are split into 10 groups from the naturally darkest to the brightest).}
 \label{fig:natural}
 \end{figure}
 
 
 \subsubsection{Classes}
-For the practised changes, the gain from colour augmentation 0.3 is largest for Residential (37 points), SeaLake (33) and Forest (30). But the gain is smallest for HerbaceousVegetation (3), PermanentCrop (6) and Industrial (8). The most difficult class in the locked regions for every recipe (except one) is PermanentCrop. On normal images, the plain CNN identifies 11.8\% of the patches, while per-channel normalisation identifies 61.7\% of the patches.
+The gain of accuracy of augmentation 0.3 on the changes of brightness, contrast and saturation is largest for classes Residential (37 points), SeaLake (33) and Forest (30), and is smallest for classes HerbaceousVegetation (3), PermanentCrop (6), and Industrial (8). The class PermanentCrop is also the most difficult class for the locked regions (for every recipe except per-channel normalisation), with 11.8\% of the patches classified correctly by the plain CNN on unchanged images (and 61.7\% for per-channel normalisation).
 
 
 \subsubsection{The Larger CNN}
-The larger CNN we trained with the same four recipes gives the same order of results for the recipes (Table~\ref{tab:main}). For the practised kind of change, our gain using colour augmentation is 24.4 points, compared to 21.6 for the small CNN.
+The larger CNN has the same order of recipes (Table~\ref{tab:main}). The gain from augmentation 0.3 under changes of brightness, contrast and saturation is 24.4 points, rather than 21.6 for the small CNN.
 
 
 \section{Discussion}
-The plain CNN learns to recognise the average colour of the image and the contrast of the image. When these change, it answers like a model that sees nothing else. Colour augmentation teaches the model to be tolerant of changes in tone and colour within a band of sizes around the changes it practised. Wider practised ranges give a wider band of tolerance. Colour augmentation taught the model nothing about blur or noise, and it also changed little about how well the model could handle a new region. Per-channel normalisation removes the average colour and the contrast of each image before the model sees it. Perhaps the reason why per-channel normalisation helps so much in new regions is that the regions of the EuroSAT data set differ in these same two things. With per-channel normalisation, the model has to use the pattern in the image, and this makes it sensitive to noise.
+The plain CNN learns the average colour of the image and the contrast between dark and light regions. If these values change, the CNN reacts as if it could not see anything else. Our colour augmentation makes the model tolerant to changes of tone and colour around the factors we used in the training. The more variety we use, the more the model is tolerant. It did not help against blur or noise, and we found little improvement in new regions. Per-channel normalisation removes the average colour and contrast of each image before the CNN sees it. This forces the CNN to learn using the pattern in the image, and it becomes sensitive to noise.
 
-Table~\ref{tab:verdicts} gives the final verdicts on our four hypotheses. Two of our expectations were wrong: we thought per-channel normalisation would have to sacrifice accuracy on normal images, but it was the most accurate recipe of all on normal images; and we thought the same-answer penalty would stretch the effect of colour augmentation, but it made no measurable difference.
+Table~\ref{tab:verdicts} gives our verdict for each of the expectations we had. We were clearly wrong with one expectation. We expected that any preprocessing would reduce the accuracy on unchanged images, but in fact the per-channel normalisation was the most accurate model on unchanged images.
 
 
 \begin{table}[!t]
-\caption{Verdicts on the hypotheses}
+\caption{Expectations and findings}
 \label{tab:verdicts}
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{|l|p{0.58\columnwidth}|l|}
+\begin{tabular}{|l|p{0.62\columnwidth}|l|}
 \hline
- & \textbf{Hypothesis} & \textbf{Verdict} \\ \hline
-H1 & The plain CNN loses much of its accuracy on colour changes and new regions. & supported \\ \hline
-H2 & The wrong answers of the plain CNN match those of a colours-only model. & supported \\ \hline
-H3 & Augmentation protects only in its practised range. & partly \\ \hline
- & Built-in recipes are exact where the algebra says so. & supported \\ \hline
- & Elsewhere built-in recipes add nothing, and cost on normal images. & refuted \\ \hline
-H4 & Gains are smaller in new regions and on naturally dark images. & supported \\ \hline
+ & \textbf{Expectation} & \textbf{Found} \\ \hline
+E1 & The plain CNN loses much accuracy under changes of brightness, contrast and saturation, and in new regions & yes \\ \hline
+E2 & Its wrong answers agree with those of the colours-only model & yes \\ \hline
+E3 & Augmentation only helps within the range it was trained on & partly \\ \hline
+ & Preprocessing removes exactly the changes it is designed for & yes \\ \hline
+ & Elsewhere, preprocessing does not help, and it reduces accuracy on unchanged images & no \\ \hline
+E4 & The gains are smaller for new regions and for naturally dark photos & yes \\ \hline
 \end{tabular}
 \end{table}
 
 
-If you are training a land-cover image classifier, what can we suggest?
-
+For anyone who trains a land-cover classifier, we would suggest the following.
 \begin{enumerate}
-\item If you test a model with the same kind of change as the data augmentation used in its training, you will overestimate the effect of the augmentation later. Such a test showed 21.6 points of improvement for colour augmentation, whereas a new region showed only 3.5 points of improvement, and naturally dark images only 7.3 points.
-\item If the changes you expect to see later are likely to be changes in light or processing, per-channel normalisation is a very cheap method to try. It worked better than all our learned methods.
-\item If you expect images to be noisy or blurred, per-channel normalisation might be a bad choice. None of our recipes gave any protection against noise or blur.
+\item The performance of a colour augmentation is overestimated if you test it on the same kinds of changes that you use for the augmentation. Such a test shows a gain of 21.6 points, but a new region only shows a gain of 3.5 points and naturally dark images 7.3 points.
+\item If the expected changes are of brightness or contrast, due to lighting or image processing, it is worth trying per-channel normalisation as it is a cheap recipe to try. It performed better than colour augmentation in our tests.
+\item If you may have images with noise or blur, then per-channel normalisation may be a poor choice. None of our recipes helped against noise or blur.
 \end{enumerate}
 
 
 \section{Limitations}
-\textit{Seed selection:} We used only three seeds for the final results. The standard deviations reach 3.2 points for the small CNN and 4.6 points for the larger one, so differences below about 3 points should not be trusted. Similarly, the fold runs in the results section used only one seed each. In 25 of 116 CNN runs, the best epoch was the last or the one before the last (29 or 30), meaning that some models were still improving when training stopped.
+\textit{Seeds:} For final runs we only used 3 seeds, but we saw large standard deviations in the accuracy: up to 3.2 points for the small CNN and 4.6 points for the larger CNN. Thus differences between accuracies of less than 3 points should be doubted. For the fold runs we used 1 seed. In 20 of the 91 CNN runs the best epoch was 29 or 30, so these models might have improved further if they had been trained longer.
 
-\textit{Data selection:} The regions differ in size and class mix, and three of the test regions miss at least one class. About 12\% of the development patches lie within 150 km from a locked patch. The colour changes in our tests are simulated. The test on naturally dark/bright images is indirect, because EuroSAT has no acquisition dates and natural darkness is mixed with content.
+\textit{Data:} The regions are different in size and in the mix of the classes. Three test regions have no example of at least one class. In the development regions 13\% of the patches are within a distance of 150 kilometres of a patch in a locked region. The changes in the colour augmentation and in the tests are simulated. The test on naturally dark and bright images is not a direct test of the robustness to light. The images in EuroSAT have no dates and natural darkness is mixed with other content.
 
-\textit{Limited scope:} We only tested small CNNs on RGB images of 64 by 64 pixels. The results may differ with a larger or pretrained model. The optimal penalty weight for same-answer training was chosen from only two values on one fold. A wider search could change that result. We also did not test per-channel normalisation combined with augmentation, or augmentation with noise.
+\textit{Scope:} We only test small CNNs on $64\times64$ RGB images. A larger or pretrained model may behave differently. We did not test per-channel normalisation together with augmentation, and we did not augment with noise.
 
 
 \section{Conclusion}
-We have compared two approaches to building protection against colour changes into CNN models on the EuroSAT data set, with regions of Europe held out for testing. A plain CNN loses half its accuracy on the presence of colour changes, and it makes the same errors as a model that only sees six colour statistics per image. Colour augmentation protects models well against the changes it practises and against related changes of tone. Its benefits diminish as the colour changes become more extreme, and the protection does not extend to new regions. Per-channel normalisation is the most accurate recipe in new regions and under most colour changes (and least accurate under noise). One lesson from this work is that a test using exactly the same changes as used in the augmentation is a poor guide to how well the model will work on new data.
+We have tested colour augmentation and three kinds of preprocessing on a small CNN trained on EuroSAT images with two regions of Europe locked for the final test. The plain CNN lost half of its accuracy when the brightness, contrast or saturation of an image was changed. The errors of the CNN were similar to those of a model that sees only six colour numbers per image. Colour augmentation helped a lot on the changes it was trained on and also on related changes of tone. This help was weaker when the changes were stronger, and it gave little in new regions. The per-channel normalisation recipe was the most accurate recipe in new regions and under most changes of brightness, contrast and saturation, but it was the worst when there was noise. A test with the same changes as the augmentation is not a good way to predict how well a model will work on unseen data.
 
 
 \section*{Contributions}
 % DRAFT: the group must confirm or correct this paragraph before submitting.
-Nariman Issayev prepared the data for the experiment, including the coordinates for the patches, the regions and the test conditions. Naziya Zhanabayeva ran the training recipes and compared learned protection to built-in protection. Kadirzhan Lutfullayev designed the study, analysed why the plain CNN fails on the test data and wrote the report. All three authors discussed the results.
+Nariman Issayev was in charge of the data preparation: positions of the patches in the images, regions and the test conditions. Naziya Zhanabayeva ran the different training recipes and compared the results of colour augmentation and preprocessing. Kadirzhan Lutfullayev designed the study and analysed why the plain CNN fails on changed images and wrote the report. All three discussed the results together.
 
 
 \bibliographystyle{ieeetr}
